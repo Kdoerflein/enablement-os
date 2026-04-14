@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Unified Enablement Engine — Snowflake</title>
+<style>
+  :root {
+    --blue:        #29B5E8;
+    --blue-dark:   #0072B5;
+    --blue-deeper: #003F70;
+    --teal:        #00D4AA;
+    --teal-dark:   #00A47E;
+    --purple:      #7B61FF;
+    --purple-dark: #5A43CC;
+    --gold:        #FFB800;
+    --orange:      #FF8C42;
+    --green:       #4CAF7D;
+    --red:         #FF5C5C;
+    --bg:          #0A1628;
+    --bg2:         #0F1F3D;
+    --bg3:         #142444;
+    --text:        #E8F4FD;
+    --muted:       #7FA8C4;
+    --border:      rgba(41,181,232,.22);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* ── HEADER ───────────────────────────────────────── */
+  .page-header {
+    text-align: center;
+    padding: 36px 24px 8px;
+  }
+  .page-header h1 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; color: var(--blue); }
+  .page-header h2 { font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 6px; }
+
+  /* ── LEGEND ───────────────────────────────────────── */
+  .legend {
+    display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 14px; padding: 18px 24px 24px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ── CANVAS ───────────────────────────────────────── */
+  .canvas { width: 100%; padding: 0 24px 60px; display: flex; flex-direction: column; align-items: center; }
+
+  /* ── SECTION LABELS ───────────────────────────────── */
+  .section-label {
+    width: 100%; max-width: 1360px;
+    display: flex; align-items: center; gap: 12px;
+    margin: 28px 0 14px;
+    color: var(--muted); font-size: 10px; letter-spacing: 1.2px;
+    text-transform: uppercase; font-weight: 700;
+  }
+  .section-label::before, .section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* ── NODES ────────────────────────────────────────── */
+  .node { border-radius: 10px; padding: 14px 16px; position: relative; }
+  .node-title { font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; margin-bottom: 5px; opacity: .7; }
+  .node h3 { font-size: 13px; font-weight: 700; margin-bottom: 6px; line-height: 1.3; }
+  .node p, .node ul { font-size: 11px; color: rgba(232,244,253,.72); }
+  .node ul { padding-left: 14px; }
+  .node ul li { margin-bottom: 2px; }
+
+  .node-glass { background: var(--bg3); border: 1px solid var(--border); }
+  .node-blue  { background: linear-gradient(135deg,#0F2A5A,#142060); border: 1.5px solid var(--blue); box-shadow: 0 0 24px rgba(41,181,232,.14); }
+  .node-teal  { background: linear-gradient(135deg,#0A2A20,#071E18); border: 1.5px solid var(--teal); box-shadow: 0 0 18px rgba(0,212,170,.10); }
+  .node-purple{ background: linear-gradient(135deg,#1E1040,#150D35); border: 1.5px solid var(--purple); box-shadow: 0 0 18px rgba(123,97,255,.12); }
+  .node-gold  { background: linear-gradient(135deg,#2A1A00,#1E1300); border: 1.5px solid var(--gold); }
+  .node-green { background: linear-gradient(135deg,#0A2018,#071A10); border: 1.5px solid var(--green); }
+
+  /* audience colors */
+  .aud-field   { border-color: var(--blue)   !important; }
+  .aud-partner { border-color: var(--orange) !important; }
+  .aud-customer{ border-color: var(--green)  !important; }
+  .col-field   { color: var(--blue); }
+  .col-partner { color: var(--orange); }
+  .col-customer{ color: var(--green); }
+
+  /* ── BADGES ───────────────────────────────────────── */
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 10px; font-weight: 700; letter-spacing: .3px;
+    text-transform: uppercase; margin-top: 5px; margin-right: 3px;
+  }
+  .badge-blue   { background: rgba(41,181,232,.13); color: var(--blue);   border: 1px solid rgba(41,181,232,.3); }
+  .badge-teal   { background: rgba(0,212,170,.12);  color: var(--teal);   border: 1px solid rgba(0,212,170,.3); }
+  .badge-purple { background: rgba(123,97,255,.14); color: var(--purple); border: 1px solid rgba(123,97,255,.3); }
+  .badge-gold   { background: rgba(255,184,0,.12);  color: var(--gold);   border: 1px solid rgba(255,184,0,.3); }
+  .badge-orange { background: rgba(255,140,66,.12); color: var(--orange); border: 1px solid rgba(255,140,66,.3); }
+  .badge-green  { background: rgba(76,175,125,.12); color: var(--green);  border: 1px solid rgba(76,175,125,.3); }
+  .badge-red    { background: rgba(255,92,92,.12);  color: var(--red);    border: 1px solid rgba(255,92,92,.3); }
+
+  /* ── GRID ─────────────────────────────────────────── */
+  .g3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; width: 100%; max-width: 1360px; }
+  .g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; width: 100%; max-width: 1360px; }
+  .g2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; width: 100%; max-width: 1360px; }
+
+  /* ── VERTICAL PIPE ────────────────────────────────── */
+  .vpipe {
+    width: 2px; margin: 0 auto; position: relative;
+    background: linear-gradient(to bottom, rgba(41,181,232,.5), rgba(41,181,232,.15));
+  }
+  .vpipe::after {
+    content: '▼'; position: absolute; bottom: -14px; left: 50%;
+    transform: translateX(-50%); font-size: 10px; color: rgba(41,181,232,.7);
+  }
+
+  /* ── AUDIENCE HEADER PILLS ────────────────────────── */
+  .aud-pill {
+    border-radius: 8px 8px 0 0; padding: 10px 16px;
+    text-align: center; font-size: 11px; font-weight: 700;
+    letter-spacing: .5px; text-transform: uppercase;
+  }
+  .aud-pill.field   { background: rgba(41,181,232,.12);  color: var(--blue);   border: 1px solid rgba(41,181,232,.3);  border-bottom: none; }
+  .aud-pill.partner { background: rgba(255,140,66,.10);  color: var(--orange); border: 1px solid rgba(255,140,66,.28); border-bottom: none; }
+  .aud-pill.customer{ background: rgba(76,175,125,.10);  color: var(--green);  border: 1px solid rgba(76,175,125,.28); border-bottom: none; }
+
+  .aud-body {
+    border-radius: 0 0 10px 10px; padding: 14px 16px;
+    font-size: 11px;
+  }
+  .aud-body.field   { background: rgba(41,181,232,.05);  border: 1px solid rgba(41,181,232,.25);  border-top: none; }
+  .aud-body.partner { background: rgba(255,140,66,.04);  border: 1px solid rgba(255,140,66,.22);  border-top: none; }
+  .aud-body.customer{ background: rgba(76,175,125,.04);  border: 1px solid rgba(76,175,125,.22);  border-top: none; }
+
+  /* ── CONTENT CORE ─────────────────────────────────── */
+  .content-core {
+    width: 100%; max-width: 1360px;
+    background: linear-gradient(135deg, #1A0A35 0%, #0D1535 50%, #0A1A35 100%);
+    border: 2px solid rgba(123,97,255,.45);
+    border-radius: 14px; padding: 20px 24px;
+    box-shadow: 0 0 40px rgba(123,97,255,.12), 0 0 80px rgba(41,181,232,.06);
+    position: relative;
+  }
+  .content-core::before {
+    content: 'SINGLE SOURCE OF TRUTH';
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    background: var(--bg); padding: 0 10px;
+    font-size: 9px; font-weight: 800; letter-spacing: 1.5px;
+    color: var(--purple); white-space: nowrap;
+  }
+
+  /* ── AI ENGINE ────────────────────────────────────── */
+  .ai-engine {
+    width: 100%; max-width: 1360px;
+    background: linear-gradient(135deg,#0D2A5A,#0A2050);
+    border: 2px solid var(--blue);
+    border-radius: 14px; padding: 20px 24px;
+    box-shadow: 0 0 32px rgba(41,181,232,.14);
+  }
+
+  /* ── DUAL TRACK GRID ──────────────────────────────── */
+  .dual-track {
+    display: grid; grid-template-columns: 1fr 160px 1fr;
+    gap: 16px; width: 100%; max-width: 1360px; align-items: start;
+  }
+  .track-col-head {
+    border-radius: 8px 8px 0 0; padding: 10px 16px;
+    font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; text-align: center;
+  }
+  .track-col-head.auto   { background: rgba(0,212,170,.13); color: var(--teal);   border: 1px solid rgba(0,212,170,.3);  border-bottom: none; }
+  .track-col-head.human  { background: rgba(123,97,255,.13); color: var(--purple); border: 1px solid rgba(123,97,255,.3); border-bottom: none; }
+
+  .track-body { border-radius: 0 0 10px 10px; overflow: hidden; }
+  .track-body.auto  { border: 1px solid rgba(0,212,170,.25);  border-top: none; background: rgba(0,212,170,.03); }
+  .track-body.human { border: 1px solid rgba(123,97,255,.22); border-top: none; background: rgba(123,97,255,.03); }
+
+  .track-step { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .track-step:last-child { border-bottom: none; }
+
+  .step-num {
+    display: inline-flex; width: 21px; height: 21px; border-radius: 50%;
+    align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; flex-shrink: 0;
+  }
+  .step-num.teal   { background: rgba(0,212,170,.18);  color: var(--teal);   border: 1px solid rgba(0,212,170,.4); }
+  .step-num.purple { background: rgba(123,97,255,.18); color: var(--purple); border: 1px solid rgba(123,97,255,.4); }
+
+  .step-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+  .step-sub   { font-size: 11px; color: rgba(232,244,253,.6); line-height: 1.45; }
+
+  /* bridge tiles */
+  .bridge-tile {
+    background: rgba(255,184,0,.07); border: 1px solid rgba(255,184,0,.2);
+    border-radius: 8px; padding: 10px; font-size: 10px; color: var(--gold);
+    line-height: 1.45; text-align: center; margin-bottom: 10px;
+  }
+  .bridge-tile strong { color: var(--gold); display: block; margin-bottom: 3px; font-size: 10px; }
+  .bridge-tile span { color: rgba(232,244,253,.55); }
+
+  /* ── OUTCOME SECTION ──────────────────────────────── */
+  .outcome-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; width: 100%; max-width: 1360px; }
+  .outcome-col { border-radius: 10px; overflow: hidden; }
+  .outcome-head { padding: 9px 14px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+  .outcome-head.field   { background: rgba(41,181,232,.12);  color: var(--blue); }
+  .outcome-head.partner { background: rgba(255,140,66,.10);  color: var(--orange); }
+  .outcome-head.customer{ background: rgba(76,175,125,.10);  color: var(--green); }
+  .outcome-body { padding: 12px 14px; font-size: 11px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.06); border-top: none; border-radius: 0 0 10px 10px; }
+  .outcome-body ul { padding-left: 14px; color: rgba(232,244,253,.7); }
+  .outcome-body ul li { margin-bottom: 3px; }
+
+  /* ── FLYWHEEL BANNER ──────────────────────────────── */
+  .flywheel {
+    width: 100%; max-width: 1360px;
+    background: linear-gradient(90deg, rgba(0,212,170,.06) 0%, rgba(123,97,255,.08) 50%, rgba(0,212,170,.06) 100%);
+    border: 1px solid rgba(255,184,0,.22);
+    border-radius: 10px; padding: 14px 24px;
+    display: flex; align-items: flex-start; gap: 14px; margin-top: 12px;
+  }
+  .flywheel .icon { font-size: 22px; flex-shrink: 0; padding-top: 2px; }
+  .flywheel strong { color: var(--gold); font-size: 13px; }
+  .flywheel p { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.55; }
+
+  /* ── GOVERNANCE ───────────────────────────────────── */
+  .gov-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; width: 100%; max-width: 1360px; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════ -->
+<div class="page-header">
+  <h1>Snowflake Enablement OS</h1>
+  <h2>Telemetry · Competencies · Learning Objectives · Common Content · AI Automation · Strategic Human-Led Enablement</h2>
+</div>
+
+
+
+
+<div class="canvas">
+
+  <!-- ══════════════════════════════════════════
+       LAYER 0 — AUDIENCE TELEMETRY
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 0 — Audience-Specific Telemetry &amp; Signals</div>
+
+  <div class="g3">
+
+    <!-- Field -->
+    <div>
+      <div class="aud-pill field">🏢 Internal Field Teams</div>
+      <div class="aud-body field">
+        <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:6px">Performance &amp; Behavioral Signals</div>
+        <ul style="padding-left:14px;color:rgba(232,244,253,.72)">
+          <li>Conversation intelligence (call recordings, talk patterns, topic detection)</li>
+          <li>Deal performance &amp; win/loss outcomes by rep segment</li>
+          <li>Portfolio health metrics and account engagement rates</li>
+          <li>Onboarding compliance &amp; certification progress</li>
+          <li>Training completion velocity and knowledge assessment scores</li>
+        </ul>
+        <div style="margin-top:8px">
+          <span class="badge badge-blue">Real-time</span>
+          <span class="badge badge-blue">Individual + Team</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Partner -->
+    <div>
+      <div class="aud-pill partner">🤝 Partner Teams</div>
+      <div class="aud-body partner">
+        <div style="font-size:11px;font-weight:700;color:var(--orange);margin-bottom:6px">Activation &amp; Readiness Signals</div>
+        <ul style="padding-left:14px;color:rgba(232,244,253,.72)">
+          <li>Partner certification status and badge attainment</li>
+          <li>Deal registration activity and co-sell pipeline velocity</li>
+          <li>Portal engagement &amp; content consumption patterns</li>
+          <li>Technical competency assessments and lab completions</li>
+          <li>Joint customer success metrics and solution delivery outcomes</li>
+        </ul>
+        <div style="margin-top:8px">
+          <span class="badge badge-orange">Portal-driven</span>
+          <span class="badge badge-orange">Org + Individual</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer -->
+    <div>
+      <div class="aud-pill customer">🌐 Customers</div>
+      <div class="aud-body customer">
+        <div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:6px">Adoption &amp; Value Realization Signals</div>
+        <ul style="padding-left:14px;color:rgba(232,244,253,.72)">
+          <li>Product usage depth, feature adoption, and consumption trends</li>
+          <li>Training enrollment, completion, and certification rates</li>
+          <li>Support case volume, resolution time &amp; sentiment</li>
+          <li>NPS / health scores and expansion potential indicators</li>
+          <li>Onboarding milestone completion and time-to-value</li>
+        </ul>
+        <div style="margin-top:8px">
+          <span class="badge badge-green">Usage-driven</span>
+          <span class="badge badge-green">Account + User</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /g3 -->
+
+
+  <!-- converge arrow -->
+  <div style="height:36px;width:100%;max-width:1360px;display:flex;justify-content:center;position:relative">
+    <div class="vpipe" style="height:36px"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       LAYER 1 — AI INTELLIGENCE ENGINE
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 1 — AI Intelligence &amp; Gap Analysis Engine</div>
+
+  <div class="ai-engine">
+    <div style="text-align:center;margin-bottom:14px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:rgba(41,181,232,.7);margin-bottom:4px">🤖 AI-Powered Analysis Layer</div>
+      <div style="font-size:16px;font-weight:700;color:var(--blue)">Unified Learning Intelligence Platform</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Ingests telemetry from all audiences · Detects gaps · Prescribes pathways · Routes to the right delivery model</div>
+    </div>
+    <div class="g3" style="max-width:100%">
+      <div style="background:rgba(41,181,232,.07);border:1px solid rgba(41,181,232,.18);border-radius:8px;padding:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:5px">📊 Gap Detection &amp; Profiling</div>
+        <div style="font-size:11px;color:rgba(232,244,253,.68)">Continuously compares each learner's telemetry against expected performance benchmarks. Classifies gap type (knowledge, skill, behavior, adoption) and severity. Works across all three audience types with audience-aware models.</div>
+      </div>
+      <div style="background:rgba(41,181,232,.07);border:1px solid rgba(41,181,232,.18);border-radius:8px;padding:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:5px">🎯 Cohort Segmentation &amp; Routing</div>
+        <div style="font-size:11px;color:rgba(232,244,253,.68)">Groups learners with shared gap profiles across audiences into cohorts. Scores each learner on intervention urgency and complexity to determine whether automated, blended, or full white-glove delivery is appropriate.</div>
+      </div>
+      <div style="background:rgba(41,181,232,.07);border:1px solid rgba(41,181,232,.18);border-radius:8px;padding:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--blue);margin-bottom:5px">🗺️ Personalized Pathway Prescription</div>
+        <div style="font-size:11px;color:rgba(232,244,253,.68)">Maps each learner's gap profile to specific assets from the Common Content Repository. Sequences content by priority, role context, and learning objective. Generates the brief for human-led sessions when escalated.</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- triage arrow -->
+  <div style="height:20px;width:100%;max-width:1360px;display:flex;justify-content:center">
+    <div class="vpipe" style="height:20px"></div>
+  </div>
+
+  <!-- triage node -->
+  <div style="width:100%;max-width:1360px">
+    <div class="node node-gold" style="text-align:center;padding:14px 24px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:rgba(255,184,0,.7);margin-bottom:6px">🔀 Intelligent Triage &amp; Routing</div>
+      <div style="font-size:14px;font-weight:700;margin-bottom:10px">Severity × Complexity × Audience Context</div>
+      <div style="display:flex;justify-content:center;gap:24px;flex-wrap:wrap">
+        <div style="text-align:center">
+          <span class="badge badge-teal">Low Severity · High Volume</span>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">→ Fully Automated Track</div>
+        </div>
+        <div style="text-align:center">
+          <span class="badge badge-gold">Moderate Severity · Specific Gaps</span>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">→ Blended: Auto + Targeted Human</div>
+        </div>
+        <div style="text-align:center">
+          <span class="badge badge-purple">High Severity · Strategic Need</span>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">→ Full White Glove Track</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- split arrows via SVG -->
+  <div style="position:relative;width:100%;max-width:1360px;height:54px;overflow:visible">
+    <svg width="100%" height="54" style="overflow:visible">
+      <line x1="50%" y1="0"  x2="50%" y2="18" stroke="rgba(255,184,0,.4)" stroke-width="2"/>
+      <line x1="50%" y1="18" x2="22%" y2="18" stroke="rgba(0,212,170,.5)"  stroke-width="2"/>
+      <line x1="22%" y1="18" x2="22%" y2="48" stroke="rgba(0,212,170,.5)"  stroke-width="2"/>
+      <line x1="50%" y1="18" x2="78%" y2="18" stroke="rgba(123,97,255,.5)" stroke-width="2"/>
+      <line x1="78%" y1="18" x2="78%" y2="48" stroke="rgba(123,97,255,.5)" stroke-width="2"/>
+      <line x1="50%" y1="18" x2="50%" y2="48" stroke="rgba(255,184,0,.3)"  stroke-width="1.5" stroke-dasharray="4,3"/>
+    </svg>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       LAYER 2A — COMMON CONTENT REPOSITORY
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 2 — Common Content Repository (Shared Foundation)</div>
+
+  <div class="content-core">
+    <div style="text-align:center;margin-bottom:16px">
+      <div style="font-size:15px;font-weight:700;color:var(--purple)">📚 Unified Content Layer</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">One modular content library — consumed and surfaced differently per audience, delivery track, and learning objective</div>
+    </div>
+    <div class="g3" style="max-width:100%">
+      <!-- Row 1 -->
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🎯 Sales Programs &amp; Methodology</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Sales Enablement</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Playbooks &amp; objection handling</li>
+          <li>MEDDPICC guides</li>
+          <li>Sales Blueprint stages</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">📦 Product Messaging</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Product Marketing</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Personas</li>
+          <li>Positioning &amp; use cases</li>
+          <li>Feature narratives</li>
+          <li>Competitive differentiators</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🏆 Customer Stories &amp; Case Studies</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Customer Success / Marketing</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Reference stories &amp; proof points</li>
+          <li>Vertical-specific wins</li>
+          <li>ROI &amp; outcomes evidence</li>
+        </ul>
+      </div>
+      <!-- Row 2 -->
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🏗️ Product Deep Dives</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Product Team</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Architecture guides</li>
+          <li>Product technical knowledge</li>
+          <li>Product Launch Tracker</li>
+          <li>How-to guides</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🧪 Labs, Demos, &amp; POCs</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Sales Enablement</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Demo scripts &amp; technical certifications</li>
+          <li>POC playbooks</li>
+          <li>Hands-on lab guides &amp; facilitator kits</li>
+          <li>Demo environment admin</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🤝 Partners &amp; Alliances</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Alliances &amp; Channel</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Partner enablement kits</li>
+          <li>Co-sell playbooks</li>
+          <li>Partner certification tracks</li>
+          <li>Alliance program guides</li>
+        </ul>
+      </div>
+      <!-- Row 3 -->
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🔍 Competitive Intelligence</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: CI Team</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Battle cards</li>
+          <li>Win/loss analysis</li>
+          <li>Competitive landscape updates</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🏭 Industry &amp; Vertical Intelligence</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Industry / Field Marketing</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Vertical-specific solution plays</li>
+          <li>Industry use cases &amp; benchmarks</li>
+          <li>Regulatory &amp; compliance context by vertical</li>
+          <li>Partner ecosystem maps by industry</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🔄 Coaching, Practice &amp; Manager Resources</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Sales Enablement</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Skills assessment rubrics</li>
+          <li>Coaching cadence guides &amp; templates</li>
+          <li>1:1 &amp; team meeting frameworks</li>
+          <li>Pipeline &amp; forecast review playbooks</li>
+        </ul>
+      </div>
+    </div>
+    <!-- Row 4 — 2 centered tiles -->
+    <div style="display:flex;justify-content:center;gap:14px;margin-top:14px">
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px;width:calc(33.33% - 10px)">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">🎓 Structured Learning Programs</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Sales Enablement</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>Role-based best practices</li>
+          <li>Onboarding &amp; Learning Paths</li>
+          <li>Certifications</li>
+          <li>Workshop frameworks &amp; lab guides</li>
+        </ul>
+      </div>
+      <div style="background:rgba(123,97,255,.07);border:1px solid rgba(123,97,255,.2);border-radius:8px;padding:11px;width:calc(33.33% - 10px)">
+        <div style="font-size:11px;font-weight:700;color:var(--purple);margin-bottom:3px">⚙️ Compliance, Process &amp; Tools</div>
+        <div style="font-size:10px;color:rgba(123,97,255,.55);margin-bottom:5px;font-style:italic">Owner: Revenue Operations</div>
+        <ul style="font-size:11px;color:rgba(232,244,253,.68);padding-left:12px">
+          <li>CRM hygiene standards</li>
+          <li>Forecasting process guides</li>
+          <li>Tool adoption &amp; onboarding</li>
+        </ul>
+      </div>
+    </div>
+    <div style="margin-top:12px;text-align:center;font-size:10px;color:rgba(123,97,255,.6);letter-spacing:.5px">
+      Content is tagged by: Audience Type · Delivery Mode · Skill Domain · Proficiency Level · Product Area · Gap Category · Industry Vertical
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       LAYER 2B — DUAL DELIVERY TRACKS
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 3 — Complementary Delivery Tracks</div>
+
+  <div class="dual-track">
+
+    <!-- ── AUTO TRACK ── -->
+    <div>
+      <div class="track-col-head auto">⚡ Automated AI-Driven Track &nbsp;·&nbsp; Scale &amp; Personalization</div>
+      <div class="track-body auto">
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num teal">1</div>
+            <div>
+              <div class="step-title">Dynamic Learning Path Delivery</div>
+              <div class="step-sub">AI assembles a personalized sequence of modules from the common content library based on each learner's detected gaps, role, and audience type. Delivered in Snowflake.</div>
+              <span class="badge badge-teal">All audiences</span>
+              <span class="badge badge-blue">Always-on</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num teal">2</div>
+            <div>
+              <div class="step-title">Contextual Micro-Learning Nudges</div>
+              <div class="step-sub">Triggered by behavioral signals — a deal entering a new stage, a product feature going unused, a certification nearing expiry. Surfaces a bite-sized asset or recommendation at the moment of need.</div>
+              <span class="badge badge-teal">Event-triggered</span>
+              <span class="badge badge-blue">In-flow delivery</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num teal">3</div>
+            <div>
+              <div class="step-title">AI-Generated Readiness Briefs</div>
+              <div class="step-sub">Auto-built context packages per audience: competitive briefs for field teams, partner deal playbooks, customer adoption guides. Generated from common content with audience-specific framing applied by AI.</div>
+              <span class="badge badge-teal">On-demand</span>
+              <span class="badge badge-orange">Partner-ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num teal">4</div>
+            <div>
+              <div class="step-title">Progress Tracking &amp; Compliance Reporting</div>
+              <div class="step-sub">Automated dashboards for learners, managers, and partner account managers. Tracks completion rates, certification progress, and enablement KPIs. Visible across all audience segments from a unified reporting layer.</div>
+              <span class="badge badge-teal">Weekly digest</span>
+              <span class="badge badge-blue">Unified reporting</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num teal">5</div>
+            <div>
+              <div class="step-title">Automated Escalation to Human Track</div>
+              <div class="step-sub">When automated interventions don't shift learner behavior or outcomes within a defined window, the AI generates an evidence package and places the learner into the white glove queue with full context pre-populated.</div>
+              <span class="badge badge-red">Auto-escalate</span>
+              <span class="badge badge-gold">→ Bridge</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+
+    <!-- ── BRIDGE ── -->
+    <div style="display:flex;flex-direction:column;gap:10px;padding-top:44px">
+      <div class="bridge-tile">
+        <strong>🔁 Continuous Signal Sharing</strong>
+        <span>AI provides each human facilitator a real-time learner brief before every session</span>
+      </div>
+      <div class="bridge-tile">
+        <strong>📋 Cohort Nomination</strong>
+        <span>AI groups learners with shared gaps into cohorts that map to upcoming live sessions</span>
+      </div>
+      <div class="bridge-tile">
+        <strong>📈 Outcome Measurement</strong>
+        <span>AI tracks behavioral &amp; performance change after every human-led intervention</span>
+      </div>
+      <div class="bridge-tile">
+        <strong>🧠 Playbook Codification</strong>
+        <span>Facilitator insights from live sessions are captured and converted into new automated assets</span>
+      </div>
+      <div class="bridge-tile">
+        <strong>🎯 Shared KPIs</strong>
+        <span>Both tracks report into a single enablement effectiveness scorecard</span>
+      </div>
+    </div>
+
+
+    <!-- ── HUMAN TRACK ── -->
+    <div>
+      <div class="track-col-head human">🎯 Strategic Human-Led Track &nbsp;·&nbsp; Bespoke &amp; High-Impact</div>
+      <div class="track-body human">
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num purple">1</div>
+            <div>
+              <div class="step-title">Needs Assessment &amp; Bespoke Program Design</div>
+              <div class="step-sub">Enablement lead reviews AI-generated learner brief and designs a tailored intervention. For field teams: IDP. For partners: joint business plan. For customers: success plan with adoption milestones.</div>
+              <span class="badge badge-purple">High-severity learners</span>
+              <span class="badge badge-blue">All audience types</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num purple">2</div>
+            <div>
+              <div class="step-title">Virtual Instructor-Led Training (vILT)</div>
+              <div class="step-sub">Live cohort sessions (8–15 learners) built around AI-detected shared gaps. Facilitators use common content modules as a base and adapt delivery in real time. Audience-specific cohorts or mixed cross-functional cohorts where applicable.</div>
+              <span class="badge badge-purple">Bi-weekly / Monthly</span>
+              <span class="badge badge-blue">Cohort-based</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num purple">3</div>
+            <div>
+              <div class="step-title">Face-to-Face Workshops &amp; Hands-On Labs</div>
+              <div class="step-sub">Immersive in-person sessions: product deep-dives, scenario simulations, war-room exercises, and deal strategy workshops. Facilitated by subject matter experts drawing from the common content lab library. Run at QBRs, summits, and dedicated offsites.</div>
+              <span class="badge badge-purple">Quarterly</span>
+              <span class="badge badge-gold">Event-anchored</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num purple">4</div>
+            <div>
+              <div class="step-title">1:1 Live Coaching &amp; Certifications</div>
+              <div class="step-sub">Dedicated coach session using AI-selected evidence (call recordings, usage data, deal history) as the foundation. Focuses on observable behavior change: consultative selling, technical storytelling, adoption conversations, or partner activation motions. Includes structured certification paths to validate and recognize skill mastery.</div>
+              <span class="badge badge-purple">Bi-weekly</span>
+              <span class="badge badge-red">Critical gap priority</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="track-step">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="step-num purple">5</div>
+            <div>
+              <div class="step-title">Mentorship &amp; Peer Learning Programs</div>
+              <div class="step-sub">AI-matched pairings: high performers mentor developing learners within same role and segment. Structured 6–8 week programs. For partners: peer cohort exchanges. For customers: champion-to-champion networks. Facilitator guides drawn from common content library.</div>
+              <span class="badge badge-purple">6–8 week cohorts</span>
+              <span class="badge badge-teal">AI-matched</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /dual-track -->
+
+
+  <!-- converge arrow -->
+  <div style="height:32px;width:100%;max-width:1360px;display:flex;justify-content:center">
+    <div class="vpipe" style="height:32px"></div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       LAYER 3 — AUDIENCE OUTCOMES
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 4 — Audience-Specific Outcomes</div>
+
+  <div class="outcome-row">
+
+    <div class="outcome-col">
+      <div class="outcome-head field">🏢 Internal Field Team Outcomes</div>
+      <div class="outcome-body">
+        <ul>
+          <li>Faster ramp-to-productivity for new hires</li>
+          <li>Win rate and deal ACV improvement</li>
+          <li>Shift toward high-value sales motions (consultative, strategic)</li>
+          <li>Certification and onboarding compliance rates</li>
+          <li>Reduction in POC/demo dependency on low-complexity deals</li>
+          <li>Consistent messaging quality across regions and segments</li>
+        </ul>
+        <div style="margin-top:8px"><span class="badge badge-blue">Measured: Deal outcomes · Conversation quality · Learning velocity</span></div>
+      </div>
+    </div>
+
+    <div class="outcome-col">
+      <div class="outcome-head partner">🤝 Partner Team Outcomes</div>
+      <div class="outcome-body">
+        <ul>
+          <li>Partner certification and competency attainment rates</li>
+          <li>Increase in sourced and co-sold pipeline value</li>
+          <li>Faster time-to-first-deal for new partners</li>
+          <li>Improved partner-led delivery quality and CSAT</li>
+          <li>Self-sufficiency in technical and sales motions</li>
+          <li>Higher deal registration and activation velocity</li>
+        </ul>
+        <div style="margin-top:8px"><span class="badge badge-orange">Measured: Cert attainment · Pipeline · Delivery quality</span></div>
+      </div>
+    </div>
+
+    <div class="outcome-col">
+      <div class="outcome-head customer">🌐 Customer Outcomes</div>
+      <div class="outcome-body">
+        <ul>
+          <li>Faster time-to-value and onboarding completion</li>
+          <li>Deeper feature adoption and product utilization</li>
+          <li>Reduced support volume through proactive enablement</li>
+          <li>Improved NPS and customer health scores</li>
+          <li>Expansion readiness: customers prepared to adopt new products</li>
+          <li>Stronger internal champions driving advocacy</li>
+        </ul>
+        <div style="margin-top:8px"><span class="badge badge-green">Measured: Adoption depth · NPS · Expansion signals</span></div>
+      </div>
+    </div>
+
+  </div>
+
+
+  <!-- FLYWHEEL -->
+  <div class="flywheel">
+    <div class="icon">🔄</div>
+    <div>
+      <strong>The Intelligence Flywheel — Continuous Improvement Loop</strong>
+      <p>
+        Outcomes from both delivery tracks flow back into the AI engine as new training signals.
+        Human facilitators' session insights are codified into new automated content and detection patterns.
+        Content performance data (completion rates, assessment scores, behavioral lift) informs which assets work best per audience and gap type.
+        Each cycle makes the AI model smarter, the content library richer, and the human interventions more precisely targeted — compounding effectiveness over time.
+      </p>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════
+       LAYER 4 — GOVERNANCE
+  ══════════════════════════════════════════ -->
+  <div class="section-label">Layer 5 — Governance, Cadence &amp; Ownership</div>
+
+  <div class="gov-grid">
+
+    <div class="node node-gold">
+      <div class="node-title">📅 Weekly Cadence</div>
+      <ul>
+        <li>AI engine refreshes learner gap scores</li>
+        <li>Automated nudges and path updates sent</li>
+        <li>Manager and partner AM digest delivered</li>
+        <li>White glove queue updated with new escalations</li>
+      </ul>
+    </div>
+
+    <div class="node node-gold">
+      <div class="node-title">📅 Bi-Weekly / Monthly Cadence</div>
+      <ul>
+        <li>vILT sessions executed per cohort</li>
+        <li>1:1 coaching for critical gap learners</li>
+        <li>Mentorship program milestone check-ins</li>
+        <li>Escalation review: auto → human queue</li>
+      </ul>
+    </div>
+
+    <div class="node node-gold">
+      <div class="node-title">📅 Quarterly Cadence</div>
+      <ul>
+        <li>F2F workshops &amp; labs (event-anchored)</li>
+        <li>AI triage model recalibration</li>
+        <li>New mentorship cohort launches</li>
+        <li>Enablement effectiveness report to leadership</li>
+        <li>Content library audit and gap refresh</li>
+      </ul>
+    </div>
+
+    <div class="node node-gold">
+      <div class="node-title">👥 Ownership Model</div>
+      <ul>
+        <li><strong style="color:var(--gold)">AI &amp; Data Layer:</strong> Enablement Ops + Analytics</li>
+        <li><strong style="color:var(--gold)">Content Library:</strong> Enablement Content Team</li>
+        <li><strong style="color:var(--gold)">Human Track:</strong> Enablement + FLMs</li>
+        <li><strong style="color:var(--gold)">Integration:</strong> Enablement Program Manager</li>
+        <li><strong style="color:var(--gold)">Outcomes:</strong> VP Enablement + Audience Leaders</li>
+      </ul>
+    </div>
+
+  </div>
+
+</div><!-- /canvas -->
+</body>
+</html>
